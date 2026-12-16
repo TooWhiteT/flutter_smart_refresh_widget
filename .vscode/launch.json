@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SmartRefreshLayout 示例",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/example",
+      "program": "${workspaceFolder}/example/lib/main.dart"
+    },
+    {
+      "name": "SmartRefreshLayout 真机性能测试",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/example",
+      "program": "${workspaceFolder}/example/benchmark/profile.dart",
+      "flutterMode": "profile"
+    }
+  ]
+}

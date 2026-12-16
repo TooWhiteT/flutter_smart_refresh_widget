@@ -1,0 +1,10 @@
+Flutter Smart Refresh Widget
+
+The refresh state model, motion equations, indicator behavior and Chinese
+and English messages, vector paths and StoreHouse glyph data are adapted for Flutter from SmartRefreshLayout
+Copyright 2017 scwang90
+https://github.com/scwang90/SmartRefreshLayout/tree/224db48f8af897a930b810a6b6fc55af8cef0d57
+
+This distribution includes a new Dart implementation, custom Flutter
+painting, example application and tests. The Apache License 2.0 is included
+in LICENSE. This project is an independent port.
