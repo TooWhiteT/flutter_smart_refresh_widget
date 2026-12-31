@@ -1,10 +1,28 @@
 name: flutter_smart_refresh_widget
-description: Flutter pull-to-refresh and load-more layouts with custom indicators, boundary physics and a second floor.
-version: 0.1.0
-publish_to: none
+description: Pull to refresh, load more on scroll, or pull farther to open a second panel in Flutter. Includes animated indicators and custom headers and footers.
+version: 1.0.0
+repository: https://github.com/TooWhiteT/flutter_smart_refresh_widget
+issue_tracker: https://github.com/TooWhiteT/flutter_smart_refresh_widget/issues
+
+topics:
+  - pull-to-refresh
+  - load-more
+  - pagination
+  - scroll
+  - refresh-indicator
+
+screenshots:
+  - description: Six built-in refresh indicators, including Delivery, Phoenix and Taurus.
+    path: doc/screenshots/styles.webp
+  - description: Pulling down a list reveals PhoenixHeader. The sun spins while the list refreshes.
+    path: doc/screenshots/refresh.webp
+  - description: Scrolling to the end of a grid loads the next page with BallPulseFooter.
+    path: doc/screenshots/load-more.webp
+  - description: A longer pull opens a second panel. Swiping up from the bottom returns to the list.
+    path: doc/screenshots/two-level.webp
 
 environment:
-  sdk: ^3.14.3
+  sdk: ^3.13.0
   flutter: ">=3.47.0"
 
 dependencies:

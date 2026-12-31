@@ -1,189 +1,182 @@
 # Flutter Smart Refresh Widget
 
-用 Flutter 实现 [SmartRefreshLayout](https://github.com/scwang90/SmartRefreshLayout/tree/224db48f8af897a930b810a6b6fc55af8cef0d57) 的下拉刷新、上拉分页和二楼交互。组件只依赖 Flutter SDK。刷新头、加载尾和滚动内容可以分别替换。
+[![pub.dev](https://img.shields.io/pub/v/flutter_smart_refresh_widget.svg?label=pub.dev)](https://pub.dev/packages/flutter_smart_refresh_widget)
+[![Flutter 3.47+](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter)](https://flutter.dev)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-006D68)](LICENSE)
 
-[运行示例](#运行示例) · [快速上手](#快速上手) · [分页](#分页) · [二楼](#二楼) · [自定义组件](#自定义组件) · [原版对照和差异](doc/parity.md) · [性能实测](example/benchmark/README.md)
+**English** · [简体中文](README.zh-CN.md)
 
-## 运行示例
+Wrap a Flutter list or grid in `SmartRefreshLayout` to refresh on pull and load the next page at the end. A longer pull can open a second panel without leaving the current page. The package depends only on the Flutter SDK.
 
-项目使用 Dart 3.14.3 和 Flutter 3.50.3，版本在 `.fvmrc` 中锁定。根目录是组件包，应用入口在 [example/lib/main.dart](example/lib/main.dart)。
+| Pull to refresh | Load more | Open a second panel |
+| :---: | :---: | :---: |
+| ![The sun spins above a town while the list refreshes](doc/screenshots/refresh.webp) | ![Three dots pulse as the grid loads its next page](doc/screenshots/load-more.webp) | ![Pull down to reveal a landscape, then swipe up to close it](doc/screenshots/two-level.webp) |
+
+[Quick start](#quick-start) · [Pagination](#pagination) · [Second panel](#second-panel) · [Custom indicators](#custom-indicators) · [Run the examples](#run-the-examples)
+
+## Install
+
+Requires Flutter 3.47.0 or later and Dart 3.13.0 or later in the Dart 3 series.
 
 ```sh
-flutter pub get
-cd example
-flutter run
+flutter pub add flutter_smart_refresh_widget
 ```
 
-使用 FVM 时可以把命令中的 `flutter` 换成 `fvm flutter`。也可以在 VS Code 中选择「SmartRefreshLayout 示例」。示例使用本地数据，支持触摸和鼠标拖动。
-
-- **实战** 首页轻拉切换风景，继续拉到二楼提示后松手进入第二层。还可以体验普通列表、图片网格、空数据、嵌套滚动、多页切换和横向刷新。
-- **样式** 点击预览卡片进入独立演示。右上角可以重播，底栏显示当前状态和有符号位移。
-- **用法** 手动加载、控制器、失败重试、末页、自定义组件、布局方式、固定区域、短列表、边界、反向列表、纯滚动、虚拟头尾和头尾互换。
-
-## 快速上手
-
-将以下本地依赖合并到宿主项目的 `pubspec.yaml`。路径相对于宿主项目，下面假设两个项目位于同一目录。示例中的 `material_ui` 用于页面外壳。
+Alternatively, add the dependency to your `pubspec.yaml` and run `flutter pub get`.
 
 ```yaml
 dependencies:
-  flutter:
-    sdk: flutter
-  flutter_smart_refresh_widget:
-    path: ../flutter_smart_refresh_widget
-  material_ui: ^1.1.0
+  flutter_smart_refresh_widget: ^1.0.0
 ```
 
-在宿主工程执行 `flutter pub get`，将以下代码放入 `lib/main.dart` 后运行。
+## Quick start
+
+Pass your existing reload function to `onRefresh`. Update the list in the parent widget before the returned `Future` completes. The header then closes automatically.
 
 ```dart
+import 'package:flutter/widgets.dart';
 import 'package:flutter_smart_refresh_widget/flutter_smart_refresh_widget.dart';
-import 'package:material_ui/material_ui.dart';
 
-void main() => runApp(const MaterialApp(home: Feed()));
-
-class Feed extends StatefulWidget {
-  const Feed({super.key});
-  @override
-  State<Feed> createState() => _FeedState();
-}
-
-class _FeedState extends State<Feed> {
-  final refresh = RefreshController();
-  int count = 20;
-
-  @override
-  void dispose() {
-    refresh.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('消息'), actions: [
-      IconButton(onPressed: refresh.autoRefresh, icon: const Icon(Icons.refresh)),
-    ]),
-    body: SmartRefreshLayout(
-      controller: refresh,
-      header: const ClassicsHeader(),
-      footer: const ClassicsFooter(),
-      onRefresh: () async {
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-        if (mounted) setState(() => count = 20);
-      },
-      onLoadMore: () async {
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-        if (!mounted) return;
-        setState(() => count += 10);
-        if (count >= 50) refresh.finishLoadMoreWithNoMoreData();
-      },
-      child: ListView.builder(
-        itemCount: count,
-        itemBuilder: (_, i) => ListTile(title: Text('消息 ${i + 1}')),
-      ),
+Widget inbox(List<String> messages, Future<void> Function() reload) {
+  return SmartRefreshLayout(
+    header: const ClassicsHeader(strings: RefreshStrings.english()),
+    onRefresh: reload,
+    child: ListView.builder(
+      itemCount: messages.length,
+      itemBuilder: (_, i) => Text(messages[i]),
     ),
   );
 }
 ```
 
-## 分页
+For a complete app, copy [example/main.dart](example/main.dart) into `lib/main.dart`. It starts with 20 messages, loads 10 at a time and stops at 40. Pull down to reset the list. The [full gallery](example/lib/main.dart) uses `material_ui` for its interface. The single-file example only needs this package and Flutter.
 
-返回 `Future<void>` 的回调在完成时自动收起。同步回调适合已有的事件系统，需要由业务调用 `finishRefresh()` 或 `finishLoadMore()`。同一次操作只接受第一次完成指令。异步异常触发失败状态，可用 `onError: (error, stack) { ... }` 接入错误处理，未设置时交给 Flutter 的错误报告机制。
+The layout needs a bounded size. Inside a `Column`, wrap it in `Expanded`. Short lists and empty states also accept pulls.
 
-- 设置 `onLoadMore` 或显式传入 `footer` 会打开上拉加载。`enableLoadMore: false` 可以关闭它。
-- 默认触底自动加载。需要上拉超过阈值再松手时，将 `enableAutoLoadMore` 设为 `false`。
-- 最后一页调用 `finishLoadMoreWithNoMoreData()`。首次刷新得到空结果时可以调用 `finishRefreshWithNoMoreData()`。
-- 成功刷新默认恢复分页，刷新失败保留原状态。也可以随时调用 `resetNoMoreData()`。
-- 显式传入的 `RefreshController` 同一时间只能绑定一个容器，由创建者释放。不需要发命令时可省略。
+## Pagination
 
-| 控制器成员 | 用途 |
+Set `onLoadMore` to load the next page automatically when the user scrolls past the end. Set `enableAutoLoadMore: false` to wait for a pull past the footer threshold and release.
+
+For a finite list, declare `final refresh = RefreshController();` and `int count = 20;` in your `State`. Call `refresh.dispose()` from `dispose()`. The [inbox example](example/main.dart) passes `count` to the list's `itemCount` and uses these arguments on `SmartRefreshLayout`.
+
+```dart
+controller: refresh,
+footer: const ClassicsFooter(strings: RefreshStrings.english()),
+onRefresh: () async {
+  await Future<void>.delayed(const Duration(milliseconds: 800));
+  if (mounted) setState(() => count = 20);
+},
+onLoadMore: () async {
+  await Future<void>.delayed(const Duration(milliseconds: 800));
+  if (!mounted) return;
+  setState(() => count += 10);
+  if (count >= 40) refresh.finishLoadMoreWithNoMoreData();
+},
+```
+
+- **Last page**  Call `finishLoadMoreWithNoMoreData()` after appending the last items. If the first page is also the last, call `finishRefreshWithNoMoreData()`. A successful refresh normally reopens pagination. A failed refresh preserves the previous flag.
+- **Completion**  Async callbacks close the indicator automatically. If your callback dispatches an event synchronously, call `finishRefresh()` or `finishLoadMore()` when the result arrives. Only the first completion takes effect.
+- **Errors**  A thrown error or failed future triggers the failure state. Provide `onError` to handle the error and stack trace. Otherwise Flutter reports the error.
+- **Footer visibility**  An explicit `footer` also enables pagination. Use `enableLoadMore: false` to disable it, or supply a default style via `SmartRefreshDefaults`.
+
+### Controller
+
+A controller can be attached to one layout at a time. Omit it when you only need automatic completion. A command returning `true` means the layout accepted it. The callback determines the outcome.
+
+| Member | Purpose |
 | --- | --- |
-| `autoRefresh()` / `autoLoadMore()` | 主动展开并执行回调，可设置 `delay`、`duration`、`dragRate` |
-| `autoRefreshAnimationOnly()` / `autoLoadMoreAnimationOnly()` | 仅展开动画，需主动结束 |
-| `finishRefresh(success: false)` / `finishLoadMore(success: false)` | 以失败状态结束 |
-| `closeHeaderOrFooter()` | 取消当前动画或任务，旧 Future 不会关闭后续刷新 |
-| `openTwoLevel()` / `finishTwoLevel()` | 打开或收起二楼 |
-| `state` / `offset` / `metrics` | 当前状态、位移和指示器快照，可使用 ListenableBuilder 订阅 |
+| `autoRefresh()` / `autoLoadMore()` | Open an indicator and run the callback. Optional arguments include `delay`, `duration` and `dragRate`. |
+| `autoRefreshAnimationOnly()` / `autoLoadMoreAnimationOnly()` | Show the animation until you finish it explicitly. |
+| `finishRefresh(success: false)` / `finishLoadMore(success: false)` | Report a failed operation. |
+| `resetNoMoreData()` | Allow more pages after changing a filter or cursor. |
+| `closeHeaderOrFooter()` | Close the indicator. Cancel any outstanding HTTP request separately. |
+| `openTwoLevel()` / `finishTwoLevel()` | Open or close the second panel. |
+| `state` / `offset` / `metrics` | Observe the state, signed displacement and indicator snapshot with `ListenableBuilder`. |
 
-控制器方法的布尔结果表示指令是否被接受。未挂载、已有互斥任务或到达末页时，相应指令会返回 `false`。取消指示器不会中断业务自己的 HTTP 请求，更新数据前仍应检查页面生命周期和请求有效性。
+## Second panel
 
-## 二楼
-
-在上面的示例中把 `header` 换成以下组件。默认下拉超过普通阈值的 1.9 倍后松手进入二楼，底部六分之一区域支持上滑收起。
+Replace the header in the inbox example with `TwoLevelHeader`. Release after the ordinary threshold to refresh, or pull to 1.9 times the threshold and release to open the panel. Swipe up from the bottom sixth of the panel or tap the text to return.
 
 ```dart
 header: TwoLevelHeader(
-  header: const ClassicsHeader(),
+  header: const ClassicsHeader(strings: RefreshStrings.english()),
   child: ColoredBox(
     color: const Color(0xffd5f6ef),
     child: Center(
-      child: TextButton(onPressed: refresh.finishTwoLevel, child: const Text('收起二楼')),
+      child: GestureDetector(
+        onTap: refresh.finishTwoLevel,
+        child: const Text('Back to inbox'),
+      ),
     ),
   ),
 ),
 ```
 
-可以用 `onTwoLevel` 返回 `false` 拦截本次打开，用 `floorRate` 调整触发倍率。请保证最大拖动距离大于二楼触发距离。
+Set `floorRate` to change the second threshold and allow enough travel with `headerMaxDragRate`. Return `false` from `onTwoLevel` to cancel entry.
 
-## 自定义组件
+## Custom indicators
+
+Try `PhoenixHeader` or `BezierRadarHeader` with `BallPulseFooter`, or [browse the built-in styles](doc/screenshots/styles.webp). To display your own labels, build a header from `RefreshMetrics`.
 
 ```dart
 header: CustomRefreshComponent(
   spinnerStyle: SpinnerStyle.fixedBehind,
   finishDuration: const Duration(milliseconds: 400),
   builder: (context, m) {
-    final text = m.isFinishing
-        ? (m.success ? '同步完成' : '同步失败')
-        : m.isRunning
-            ? '同步中…'
-            : m.isArmed ? '松手同步' : '下拉 ${(100 * m.percent).round()}%';
-    return Center(child: Text(text));
+    final label = switch (m.state) {
+      RefreshState.refreshing => 'Syncing…',
+      RefreshState.refreshFinish => m.success ? 'Synced' : 'Sync failed',
+      RefreshState.releaseToRefresh => 'Release to sync',
+      _ => 'Pull to sync',
+    };
+    return Center(child: Semantics(liveRegion: true, child: Text(label)));
   },
 ),
 ```
 
-复杂动画可继承 `RefreshComponent`，覆写 `onInitialized`、`onMoving`、`onStateChanged`、`onReleased`、`onStartAnimator` 和 `onFinish`。最后一个回调返回完成提示的停留时长。需要让指示器接收操作时设置 `interactive: true`。使用 `SmartRefreshDefaults` 可为一棵 Widget 子树配置默认头尾，页面参数优先。
+Extend `RefreshComponent` for control over initialization, dragging, release, animation and completion. Return the time to show the result from `onFinish`. Set `interactive: true` to receive pointer events during the operation.
 
-## 常用参数
+### Language and accessibility
 
-| 参数 | 默认值 | 行为 |
+The default labels are Simplified Chinese. For English, pass `const RefreshStrings.english()` to the `strings` argument of each classic header and footer. For painted indicators, set `semanticsStrings` on `SmartRefreshDefaults`. You can also use this widget to share header and footer styles across a subtree. Explicit per-layout options take priority.
+
+## Layout options
+
+| Option | Default | Behavior |
 | --- | --- | --- |
-| `headerHeight` / `footerHeight` | 100 / 60 | 指示器停留高度，单位为逻辑像素 |
-| `headerTriggerRate` / `footerTriggerRate` | 1 / 1 | 触发距离 |
-| `headerMaxDragRate` / `footerMaxDragRate` | 2.5 / 2.5 | 最大拖动距离 |
-| `dragRate` | 0.5 | 手势距离转为阻尼计算输入的比例 |
-| `reboundDuration` / `minimumLoadingDuration` | 300 ms / 300 ms | 回弹时长与正常成功请求的最短展示时长 |
-| `enableLoadMoreWhenContentNotFull` | true | 短列表也可上拉 |
-| `enableFooterFollowWhenNoMoreData` | false | 已位于末尾时保留末页提示 |
-| `enableScrollContentWhenLoaded` | true | 加载尾收起时同步列表位置，露出新增内容 |
-| `enablePureScrollMode` | false | 只显示越界位移和回弹 |
-| `scrollDirection` / `reverse` | vertical / false | 与内部滚动列表的方向设置保持一致 |
+| `headerHeight` / `footerHeight` | 100 / 60 | Resting size in logical pixels |
+| `headerTriggerRate` / `footerTriggerRate` | 1 / 1 | Pull distance required to trigger an action |
+| `headerMaxDragRate` / `footerMaxDragRate` | 2.5 / 2.5 | Limit on indicator travel |
+| `dragRate` | 0.5 | Fraction of the drag passed to the damping calculation |
+| `reboundDuration` / `minimumLoadingDuration` | 300 ms / 300 ms | Rebound time and minimum time for a successful operation |
+| `enableLoadMoreWhenContentNotFull` | true | Allow loading on a short list |
+| `enableFooterFollowWhenNoMoreData` | false | Keep the last-page message visible at the end |
+| `enableScrollContentWhenLoaded` | true | Reveal new items as the footer closes |
+| `enablePureScrollMode` | false | Allow overscroll and rebound without running callbacks |
+| `scrollDirection` / `reverse` | vertical / false | Match both settings on the child scroll view |
 
-触发距离和最大拖动距离小于 10 时按头尾高度的倍率计算，大于等于 10 时按逻辑像素计算。进度 `percent` 等于指示器位移除以触发距离，可以大于 1。组件需要有限的布局约束，在 Column 中请用 Expanded 包裹。多层滚动时可用 `notificationPredicate` 筛选通知，或用 `scrollBoundaryDecider` 限制允许触发的边界。
+For trigger and maximum drag distances, values below 10 multiply the header or footer height. Values of 10 and above specify logical pixels. `RefreshMetrics.percent` is displacement divided by the trigger distance and can exceed 1.
 
-## 读屏提示
+For nested scrolling, use `notificationPredicate` to choose which notifications to handle, or `scrollBoundaryDecider` to restrict the edges that can trigger an action.
 
-内置绘制型头尾会播报下拉、刷新中、加载中、成功、失败和末页状态。可用 `SmartRefreshDefaults(semanticsStrings: const RefreshStrings.english(), child: ...)` 设置英文提示。经典样式直接使用自身的 `strings` 文案。自定义组件可在 builder 中添加 `Semantics`。
+## Run the examples
 
-## API 文档
-
-在 IDE 中悬停查看类、构造参数、控制器方法和回调的中文说明。要在本地浏览完整文档，在项目根目录运行以下命令。
+From a checkout, run the [interactive gallery](example/README.md) with touch or mouse input. It includes grids, nested scrolling, independent tabs, horizontal and reversed lists, custom indicators, failed requests and retries. All data is local.
 
 ```sh
-dart tool/docs.dart
+cd example
+flutter pub get
+flutter run
 ```
 
-打开 `doc/api/index.html` 进入文档首页。控制器的启动、提前结束、末页与二楼操作见 `RefreshController`。手势边界、阈值与默认值见 `SmartRefreshLayout`。自定义指示器的调用顺序和快照字段见 `RefreshComponent` 与 `RefreshMetrics`。页面中的调用示例取自 `test/api_examples_test.dart`，随组件测试执行。
+Use `flutter run -t main.dart` in the same directory for the single-file inbox. The gallery entry point is `lib/main.dart`.
 
-## 开发检查
+### Development
 
-```sh
-dart tool/check.dart
-# 已有依赖缓存时
-dart tool/check.dart --offline
-```
+The repository pins Flutter 3.50.3 with FVM. The checks also run on Flutter 3.47.9. From the repository root, run `dart tool/check.dart` for formatting, strict analysis and tests, or add `--offline` when dependencies are cached. Run `dart tool/docs.dart` and open `doc/api/index.html` for the API reference.
 
-脚本依次解析依赖、校验格式、执行严格静态分析，并运行组件和示例测试。真机帧耗时采集见 [example/benchmark](example/benchmark/README.md)。
+The [API examples](test/api_examples_test.dart) run as widget tests. See the [comparison with the Android implementation](doc/parity.md) and [frame timings](example/benchmark/README.md) for more detail in Chinese.
 
-## 来源
+## License and credits
 
-参考 [flutter_magic_indicator](https://github.com/TooWhiteT/flutter_magic_indicator) 组织工程。刷新状态、阻尼、中文和英文文案及部分矢量数据来自 SmartRefreshLayout。来源及授权见 [NOTICE](NOTICE) 和 [LICENSE](LICENSE)。
+This independent Flutter port adapts the state model, motion, messages and some vector data from [SmartRefreshLayout](https://github.com/scwang90/SmartRefreshLayout/tree/224db48f8af897a930b810a6b6fc55af8cef0d57). The project structure draws on [flutter_magic_indicator](https://github.com/TooWhiteT/flutter_magic_indicator). See the [Apache 2.0 license](LICENSE) and [attribution notice](NOTICE).

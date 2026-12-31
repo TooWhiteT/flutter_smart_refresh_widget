@@ -23,6 +23,7 @@ Future<void> main(List<String> args) async {
         'lib',
         'test',
         'tool',
+        'example/main.dart',
         'example/lib',
         'example/test',
         'example/benchmark',

@@ -1,6 +1,13 @@
-# SmartRefreshLayout 示例
+# SmartRefreshLayout examples · 示例
 
-在此目录运行 `flutter pub get` 和 `flutter run`。组件通过 `path: ../` 引入，所有列表数据均在本机生成。
+Run `flutter pub get` in this directory. Both examples use the local package and generate their data on the device.
+
+| Command | Entry point | What to try |
+| --- | --- | --- |
+| `flutter run -t main.dart` | [Inbox](main.dart) | Scroll past the end twice to load 40 messages, then pull down to reset to 20. |
+| `flutter run` | [Gallery](lib/main.dart) | Pull down on the home page, open the second panel, browse the indicators and try different scroll configurations. |
+
+在本目录执行 `flutter pub get`，通过 `path: ../` 引入本地组件。运行 `flutter run -t main.dart` 体验单文件消息列表，或运行 `flutter run` 进入完整演示。
 
 | 入口 | 如何体验 |
 | --- | --- |

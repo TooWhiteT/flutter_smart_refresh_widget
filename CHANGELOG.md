@@ -1,4 +1,13 @@
-## 0.1.0
+## 1.0.0
+
+First public release.
+
+- Wrap a list, grid or empty state in `SmartRefreshLayout` for pull-to-refresh, automatic or manual pagination and a second panel on a longer pull.
+- Use `RefreshController` to start, finish or cancel an operation and stop pagination at the last page.
+- Choose animated headers and footers, build custom indicators and configure Chinese or English accessibility labels.
+- Try the [single-file inbox](example/main.dart) or the [interactive gallery](example/lib/main.dart). See the [English guide](README.md) or [中文文档](README.zh-CN.md) for setup and examples.
+
+### 首个公开版本
 
 - 为组件公开接口补充中文 Dartdoc、可执行的调用示例和本地 API 文档生成命令。
 - 提供 SmartRefreshLayout、RefreshController、RefreshComponent、SmartRefreshDefaults 和 17 状态的 RefreshState。

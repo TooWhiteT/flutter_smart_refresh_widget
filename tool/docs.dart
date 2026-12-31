@@ -1,6 +1,6 @@
 import 'dart:io';
 
-/// 生成本地 API 文档，修正 README 在 doc/api 目录下的文件链接与中文标题锚点。
+/// 生成本地 API 文档，修正 README 在 doc/api 目录下的文件链接和图片路径。
 Future<void> main() async {
   final root = File.fromUri(Platform.script).parent.parent;
   final dartdoc = await Process.start(
@@ -21,18 +21,14 @@ Future<void> main() async {
   final page = html.replaceFirstMapped(
     RegExp(r'<section class="desc markdown">.*?</section>', dotAll: true),
     (section) {
-      final content = section[0]!.replaceAllMapped(
-        RegExp(r'<h2 id="[^"]*">([\u4e00-\u9fff]+)</h2>'),
-        (title) => '<h2 id="${title[1]}">${title[1]}</h2>',
-      );
-      return content.replaceAllMapped(RegExp('href="([^"]+)"'), (link) {
-        final target = Uri.parse(link[1]!);
+      return section[0]!.replaceAllMapped(RegExp(r'(href|src)="([^"]+)"'), (link) {
+        final target = Uri.parse(link[2]!);
         if (target.hasScheme || target.hasAuthority || target.path.isEmpty) return link[0]!;
         if (File.fromUri(index.parent.uri.resolve(target.path)).existsSync()) return link[0]!;
         if (!File.fromUri(root.uri.resolve(target.path)).existsSync()) {
           throw StateError('README 中的文件不存在  $target');
         }
-        return 'href="../../$target"';
+        return '${link[1]}="../../$target"';
       });
     },
   );
