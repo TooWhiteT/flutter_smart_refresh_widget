@@ -1,0 +1,54 @@
+# pub.dev repository: TooWhiteT/flutter_smart_refresh_widget
+# pub.dev tag pattern: {{version}} (e.g. 1.0.1).
+name: Publish to pub.dev
+
+on:
+  workflow_dispatch: {} # Manual runs check the package without uploading it.
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag and read the Flutter version
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(ruby -ryaml -e 'puts YAML.safe_load(File.read("pubspec.yaml")).fetch("version")')
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec.yaml version $version"
+            exit 1
+          fi
+          flutter=$(jq -er '.flutter | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' .fvmrc)
+          echo "flutter=$flutter" >> "$GITHUB_OUTPUT"
+
+      - uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
+        with:
+          version: ${{ steps.versions.outputs.flutter }}
+
+      - name: Check formatting, analysis and tests
+        run: dart tool/check.dart
+
+      - name: Check the package without uploading
+        run: dart pub publish --dry-run
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: check
+    permissions:
+      contents: read
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1
+    with:
+      use-flutter: true
